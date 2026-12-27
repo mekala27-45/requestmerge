@@ -56,37 +56,37 @@ fn analyze_command(args: &[String]) -> ExitCode {
     let mut format = "text".to_string();
     let mut threshold = DEFAULT_THRESHOLD;
     let mut out_dir: Option<String> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--input" => {
-                i += 1;
-                input = args.get(i).cloned();
+    let mut flags = args.iter();
+    while let Some(flag) = flags.next() {
+        let value = match flags.next() {
+            Some(v) if !v.is_empty() && !v.starts_with("--") => v,
+            _ => {
+                eprintln!("{} needs a value", flag);
+                return ExitCode::from(2);
             }
-            "--format" => {
-                i += 1;
-                format = args.get(i).cloned().unwrap_or_default();
-            }
-            "--threshold" => {
-                i += 1;
-                match args.get(i).and_then(|v| v.parse::<f64>().ok()) {
-                    Some(v) if (0.0..=1.0).contains(&v) => threshold = v,
-                    _ => {
-                        eprintln!("threshold must be a number between 0 and 1");
-                        return ExitCode::from(2);
-                    }
+        };
+        match flag.as_str() {
+            "--input" => input = Some(value.clone()),
+            "--out" => out_dir = Some(value.clone()),
+            "--format" => match value.as_str() {
+                "text" | "json" | "markdown" | "md" | "html" => format = value.clone(),
+                other => {
+                    eprintln!("unknown format {}", other);
+                    return ExitCode::from(2);
                 }
-            }
-            "--out" => {
-                i += 1;
-                out_dir = args.get(i).cloned();
-            }
+            },
+            "--threshold" => match value.parse::<f64>() {
+                Ok(v) if (0.0..=1.0).contains(&v) => threshold = v,
+                _ => {
+                    eprintln!("threshold must be a number between 0 and 1");
+                    return ExitCode::from(2);
+                }
+            },
             other => {
                 eprintln!("unknown flag {}", other);
                 return ExitCode::from(2);
             }
         }
-        i += 1;
     }
     let path = match input {
         Some(p) => p,
