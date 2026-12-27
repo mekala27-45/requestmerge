@@ -55,6 +55,14 @@
   .member.canonical{background:#2e1065;color:#fff;border-color:#2e1065;font-weight:600}
   .conflict{color:#9a3412;font-weight:600;font-size:.92rem;margin:.4rem 0 0}
   .terms{margin-top:.5rem}
+  .breakdown{border-top:1px solid var(--line);margin-top:.9rem;padding-top:.7rem}
+  .breakdown summary{font-size:.94rem;font-weight:650;cursor:pointer;color:#5623a5;min-height:30px}
+  .breakdown summary:focus-visible{outline:3px solid #713bd1;outline-offset:3px}
+  .breakdown strong{font-variant-numeric:tabular-nums}
+  .breakdown .raw-list li{align-items:baseline;font-size:.9rem}
+  .breakdown .raw-list li:last-child{border-bottom:0}
+  .clear-search{border:1px solid var(--line);background:white;color:#5623a5;font:inherit;padding:.55rem 1rem;cursor:pointer;border-radius:9px}
+  @media(max-width:440px){.cluster{padding:.9rem}.raw-list li{gap:.55rem;flex-wrap:wrap}}
   .term{display:inline-block;font-size:.76rem;color:var(--muted);border:1px dashed #cfc4ee;border-radius:999px;padding:.08rem .55rem;margin:.12rem}
   .raw-list{margin:0;padding:0;list-style:none}
   .raw-list li{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .2rem;border-bottom:1px solid var(--line);font-size:.95rem}
@@ -92,16 +100,17 @@
 
   <section class="panel" id="merge-view">
     <h2>Merge view</h2>
-    <p class="sub">The planted sample export, merged. Flip between the raw board and the canonical list, or filter by term.</p>
+    <p class="sub">The planted sample export, merged. Search by request ID or title. Open a vote breakdown to see which requests were combined.</p>
     <div class="controls">
       <div class="toggle" role="group" aria-label="View">
         <button type="button" id="btn-merged" aria-pressed="true">Merged</button>
         <button type="button" id="btn-raw" aria-pressed="false">Raw board</button>
       </div>
       <label for="filter">Filter</label>
-      <input type="search" id="filter" placeholder="Try dark, csv, sso, slack">
+      <input type="search" id="filter" placeholder="Try R02, dark or SSO">
     </div>
     <p class="sub" id="result-count" aria-live="polite"></p>
+    <button type="button" id="clear-search" class="clear-search" hidden>Clear search</button>
     <div id="clusters"></div>
     <ul class="raw-list hidden" id="raw"></ul>
   </section>
@@ -129,57 +138,306 @@
   <p>Built in Rust with the standard library only. Source and evaluation gates: <a href="https://github.com/mekala27-45/requestmerge">github.com/mekala27-45/requestmerge</a></p>
 </footer>
 
+<script type="application/json" id="sample-data">
+{
+  "clusters": [
+    {
+      "title": "SSO with SAML",
+      "status": "planned",
+      "votes": 123,
+      "accounts": 3,
+      "revenue": "$12,900",
+      "priority": 93.1,
+      "members": [
+        "R08",
+        "R09",
+        "R10"
+      ],
+      "canonical": "R08",
+      "terms": [
+        "sso",
+        "enterprise",
+        "policy",
+        "security",
+        "enforce"
+      ],
+      "summary": "Enterprise security requires SSO through SAML before renewal. Add SAML single sign on so IT can enforce login policy."
+    },
+    {
+      "title": "Night mode please",
+      "status": "planned",
+      "votes": 104,
+      "accounts": 3,
+      "revenue": "$5,340",
+      "priority": 90.3,
+      "members": [
+        "R01",
+        "R02",
+        "R03",
+        "R04"
+      ],
+      "canonical": "R03",
+      "terms": [
+        "dark",
+        "dashboard",
+        "mode",
+        "night",
+        "toggle"
+      ],
+      "summary": "The dashboard is blinding at night. Please add dark mode with a toggle. Working late is painful with the bright dashboard."
+    },
+    {
+      "title": "Download data as spreadsheet",
+      "status": "shipped",
+      "votes": 90,
+      "accounts": 3,
+      "revenue": "$8,400",
+      "priority": 88.7,
+      "members": [
+        "R05",
+        "R06",
+        "R07"
+      ],
+      "canonical": "R06",
+      "terms": [
+        "csv",
+        "export",
+        "report",
+        "data",
+        "audit"
+      ],
+      "summary": "Let us download report data as a CSV spreadsheet instead of copying tables by hand. Finance needs to export report data to CSV for month end close.",
+      "conflict": "Status conflict: shipped alongside still open duplicates; close or link them."
+    },
+    {
+      "title": "Mobile app offline sync",
+      "status": "planned",
+      "votes": 91,
+      "accounts": 3,
+      "revenue": "$2,640",
+      "priority": 85.4,
+      "members": [
+        "R11",
+        "R12",
+        "R13"
+      ],
+      "canonical": "R12",
+      "terms": [
+        "offline",
+        "mobile",
+        "sync",
+        "notes",
+        "signal"
+      ],
+      "summary": "Offline access on mobile with automatic sync of notes and photos. Field reps lose signal on site."
+    },
+    {
+      "title": "Slack alerts for failures",
+      "status": "open",
+      "votes": 52,
+      "accounts": 2,
+      "revenue": "$2,600",
+      "priority": 74.3,
+      "members": [
+        "R14",
+        "R15"
+      ],
+      "canonical": "R14",
+      "terms": [
+        "slack",
+        "alert",
+        "fail",
+        "digest",
+        "job"
+      ],
+      "summary": "Send Slack notifications when a sync fails so on call sees it fast. Slack alerts for failed jobs and weekly digest notifications."
+    },
+    {
+      "title": "Audit log for admin actions",
+      "status": "declined",
+      "votes": 25,
+      "accounts": 1,
+      "revenue": "$5,600",
+      "priority": 64,
+      "members": [
+        "R18"
+      ],
+      "canonical": "R18",
+      "terms": [
+        "audit",
+        "admin",
+        "compliance",
+        "export"
+      ],
+      "summary": "An audit log of admin actions with export for compliance reviews."
+    },
+    {
+      "title": "Higher API rate limits",
+      "status": "open",
+      "votes": 14,
+      "accounts": 1,
+      "revenue": "$3,100",
+      "priority": 56.7,
+      "members": [
+        "R17"
+      ],
+      "canonical": "R17",
+      "terms": [
+        "api",
+        "rate",
+        "limit",
+        "bulk",
+        "import"
+      ],
+      "summary": "Raise API rate limits for bulk imports during migration weekends."
+    },
+    {
+      "title": "Remove dark mode",
+      "status": "open",
+      "votes": 6,
+      "accounts": 1,
+      "revenue": "$5,600",
+      "priority": 50.9,
+      "members": [
+        "R16"
+      ],
+      "canonical": "R16",
+      "terms": [
+        "dark",
+        "mode",
+        "readability",
+        "remove"
+      ],
+      "summary": "Dark mode hurts readability for our team. Remove the dark theme option entirely."
+    }
+  ],
+  "raw": [
+    [
+      "R01",
+      "Dark mode for the dashboard",
+      42
+    ],
+    [
+      "R02",
+      "Add a dark theme",
+      35
+    ],
+    [
+      "R03",
+      "Night mode please",
+      18
+    ],
+    [
+      "R04",
+      "Dark mode toggle in settings",
+      9
+    ],
+    [
+      "R05",
+      "Export reports to CSV",
+      51
+    ],
+    [
+      "R06",
+      "Download data as spreadsheet",
+      27
+    ],
+    [
+      "R07",
+      "CSV export for audit",
+      12
+    ],
+    [
+      "R08",
+      "SSO with SAML",
+      64
+    ],
+    [
+      "R09",
+      "Single sign on for enterprise",
+      38
+    ],
+    [
+      "R10",
+      "Login through our identity provider",
+      21
+    ],
+    [
+      "R11",
+      "Offline mode for mobile app",
+      47
+    ],
+    [
+      "R12",
+      "Mobile app offline sync",
+      29
+    ],
+    [
+      "R13",
+      "Work offline on phone",
+      15
+    ],
+    [
+      "R14",
+      "Slack alerts for failures",
+      33
+    ],
+    [
+      "R15",
+      "Notifications in Slack",
+      19
+    ],
+    [
+      "R16",
+      "Remove dark mode",
+      6
+    ],
+    [
+      "R17",
+      "Higher API rate limits",
+      14
+    ],
+    [
+      "R18",
+      "Audit log for admin actions",
+      25
+    ]
+  ]
+}
+</script>
 <script>
 "use strict";
-var CLUSTERS = [
-  {title:"SSO with SAML", status:"planned", votes:123, accounts:3, revenue:"$12,900", priority:93.1,
-   members:["R08","R09","R10"], canonical:"R08", terms:["sso","enterprise","policy","security","enforce"],
-   summary:"Enterprise security requires SSO through SAML before renewal. Add SAML single sign on so IT can enforce login policy."},
-  {title:"Night mode please", status:"planned", votes:104, accounts:3, revenue:"$5,340", priority:90.3,
-   members:["R01","R02","R03","R04"], canonical:"R03", terms:["dark","dashboard","mode","night","toggle"],
-   summary:"The dashboard is blinding at night. Please add dark mode with a toggle. Working late is painful with the bright dashboard."},
-  {title:"Download data as spreadsheet", status:"shipped", votes:90, accounts:3, revenue:"$8,400", priority:88.7,
-   members:["R05","R06","R07"], canonical:"R06", terms:["csv","export","report","data","audit"],
-   summary:"Let us download report data as a CSV spreadsheet instead of copying tables by hand. Finance needs to export report data to CSV for month end close.",
-   conflict:"Status conflict: shipped alongside still open duplicates; close or link them."},
-  {title:"Mobile app offline sync", status:"planned", votes:91, accounts:3, revenue:"$2,640", priority:85.4,
-   members:["R11","R12","R13"], canonical:"R12", terms:["offline","mobile","sync","notes","signal"],
-   summary:"Offline access on mobile with automatic sync of notes and photos. Field reps lose signal on site."},
-  {title:"Slack alerts for failures", status:"open", votes:52, accounts:2, revenue:"$2,600", priority:74.3,
-   members:["R14","R15"], canonical:"R14", terms:["slack","alert","fail","digest","job"],
-   summary:"Send Slack notifications when a sync fails so on call sees it fast. Slack alerts for failed jobs and weekly digest notifications."},
-  {title:"Audit log for admin actions", status:"declined", votes:25, accounts:1, revenue:"$5,600", priority:64.0,
-   members:["R18"], canonical:"R18", terms:["audit","admin","compliance","export"],
-   summary:"An audit log of admin actions with export for compliance reviews."},
-  {title:"Higher API rate limits", status:"open", votes:14, accounts:1, revenue:"$3,100", priority:56.7,
-   members:["R17"], canonical:"R17", terms:["api","rate","limit","bulk","import"],
-   summary:"Raise API rate limits for bulk imports during migration weekends."},
-  {title:"Remove dark mode", status:"open", votes:6, accounts:1, revenue:"$5,600", priority:50.9,
-   members:["R16"], canonical:"R16", terms:["dark","mode","readability","remove"],
-   summary:"Dark mode hurts readability for our team. Remove the dark theme option entirely."}
-];
-var RAW = [
-  ["R01","Dark mode for the dashboard",42],["R02","Add a dark theme",35],
-  ["R03","Night mode please",18],["R04","Dark mode toggle in settings",9],
-  ["R05","Export reports to CSV",51],["R06","Download data as spreadsheet",27],
-  ["R07","CSV export for audit",12],["R08","SSO with SAML",64],
-  ["R09","Single sign on for enterprise",38],["R10","Login through our identity provider",21],
-  ["R11","Offline mode for mobile app",47],["R12","Mobile app offline sync",29],
-  ["R13","Work offline on phone",15],["R14","Slack alerts for failures",33],
-  ["R15","Notifications in Slack",19],["R16","Remove dark mode",6],
-  ["R17","Higher API rate limits",14],["R18","Audit log for admin actions",25]
-];
+var sampleData = JSON.parse(document.getElementById("sample-data").textContent);
+var CLUSTERS = sampleData.clusters;
+var RAW = sampleData.raw;
+var requestById = new Map(RAW.map(function (row) { return [row[0], row]; }));
 var clustersEl = document.getElementById("clusters");
 var rawEl = document.getElementById("raw");
 var countEl = document.getElementById("result-count");
 var filterEl = document.getElementById("filter");
 var maxPriority = 93.1;
 
+function requestLine(row) {
+  var item = document.createElement("li");
+  var label = document.createElement("span");
+  var id = document.createElement("strong");
+  id.textContent = row[0];
+  label.append(id, " " + row[1]);
+  var count = document.createElement("span");
+  count.className = "votes";
+  count.textContent = row[2] + (row[2] === 1 ? " vote" : " votes");
+  item.append(label, count);
+  return item;
+}
+
 function renderClusters(query) {
   clustersEl.innerHTML = "";
   var shown = 0;
   CLUSTERS.forEach(function (c) {
-    var hay = (c.title + " " + c.summary + " " + c.terms.join(" ")).toLowerCase();
+    var rows = c.members.map(function (id) { return requestById.get(id); });
+    var hay = [c.title, c.summary].concat(c.terms, rows.map(function (row) {
+      return row[0] + " " + row[1];
+    })).join(" ").toLowerCase();
     if (query && hay.indexOf(query) === -1) { return; }
     shown += 1;
     var card = document.createElement("article");
@@ -195,13 +453,27 @@ function renderClusters(query) {
     card.innerHTML =
       '<div class="cluster-head"><h3>' + c.title + '</h3>' +
       '<span class="badge ' + c.status + '">' + c.status + "</span></div>" +
-      '<p class="meta">' + c.votes + " votes &middot; " + c.accounts + " accounts &middot; " +
+      '<p class="meta">' + c.votes + " votes &middot; " + c.accounts + (c.accounts === 1 ? " account" : " accounts") + " &middot; " +
       c.revenue + " monthly revenue &middot; priority " + c.priority.toFixed(1) + "</p>" +
       '<div class="bar" role="img" aria-label="Priority ' + c.priority.toFixed(1) + ' of ' + maxPriority + '"><i></i></div>' +
       "<p>" + c.summary + "</p>" +
       (c.conflict ? '<p class="conflict">' + c.conflict + "</p>" : "") +
       '<div class="members">' + members + "</div>" +
       '<div class="terms">' + terms + "</div>";
+    if (rows.length > 1) {
+      var detail = document.createElement("details");
+      detail.className = "breakdown";
+      var label = document.createElement("summary");
+      label.textContent = "Vote breakdown · " + rows.length + " requests";
+      var list = document.createElement("ul");
+      list.className = "raw-list";
+      rows.forEach(function (row) { list.appendChild(requestLine(row)); });
+      detail.append(label, list);
+      if (query && c.members.some(function (id) { return id.toLowerCase() === query; })) {
+        detail.open = true;
+      }
+      card.appendChild(detail);
+    }
     clustersEl.appendChild(card);
     var bar = card.querySelector(".bar i");
     requestAnimationFrame(function () {
@@ -215,11 +487,9 @@ function renderRaw(query) {
   rawEl.innerHTML = "";
   var shown = 0;
   RAW.forEach(function (row) {
-    if (query && row[1].toLowerCase().indexOf(query) === -1) { return; }
+    if (query && (row[0] + " " + row[1]).toLowerCase().indexOf(query) === -1) { return; }
     shown += 1;
-    var li = document.createElement("li");
-    li.innerHTML = "<span><strong>" + row[0] + "</strong> " + row[1] + '</span><span class="votes">' + row[2] + " votes</span>";
-    rawEl.appendChild(li);
+    rawEl.appendChild(requestLine(row));
   });
   countEl.textContent = shown + " of " + RAW.length + " raw requests shown. Votes split across duplicates hide the real demand.";
 }
@@ -228,6 +498,9 @@ var view = "merged";
 function render() {
   var query = filterEl.value.trim().toLowerCase();
   if (view === "merged") { renderClusters(query); } else { renderRaw(query); }
+  var noResults = !(view === "merged" ? clustersEl : rawEl).childElementCount;
+  document.getElementById("clear-search").hidden = !noResults;
+  if (noResults) { countEl.textContent = "No matches. Try another ID or title."; }
 }
 var btnMerged = document.getElementById("btn-merged");
 var btnRaw = document.getElementById("btn-raw");
@@ -241,6 +514,11 @@ function setView(next) {
 }
 btnMerged.addEventListener("click", function () { setView("merged"); });
 btnRaw.addEventListener("click", function () { setView("raw"); });
+document.getElementById("clear-search").addEventListener("click", function () {
+  filterEl.value = "";
+  render();
+  filterEl.focus();
+});
 filterEl.addEventListener("input", render);
 render();
 </script>
