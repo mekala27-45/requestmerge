@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>requestmerge live demo</title>
+<meta name="description" content="Feature request deduplication in Rust: TF-IDF clustering, duplicate merging, vote and revenue rollup, status conflicts.">
+<style>
+  :root{
+    --ink:#1b1533; --muted:#5d5680; --card:#ffffff; --line:#e6e1f5;
+    --violet:#6d28d9; --fuchsia:#c026d3; --amber:#f59e0b; --teal:#0d9488;
+    --rose:#e11d48;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#f6f4fc;line-height:1.55}
+  a{color:var(--violet)}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+  .hero{background:linear-gradient(125deg,#2e1065 0%,#6d28d9 45%,#c026d3 80%,#f59e0b 130%);color:#fff;padding:3.2rem 1.25rem 4.2rem;position:relative;overflow:hidden}
+  .hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(10px);opacity:.45}
+  .hero::before{width:340px;height:340px;background:#f0abfc;top:-140px;right:-60px}
+  .hero::after{width:260px;height:260px;background:#fbbf24;bottom:-150px;left:12%}
+  .hero-inner{max-width:64rem;margin:0 auto;position:relative;z-index:1}
+  .eyebrow{text-transform:uppercase;letter-spacing:.18em;font-size:.75rem;font-weight:700;opacity:.85}
+  h1{font-size:clamp(2.2rem,6vw,3.6rem);margin:.3rem 0 .6rem;line-height:1.05}
+  .hero p{max-width:38rem;font-size:1.08rem;opacity:.94;margin:0}
+  .hero .cta{display:inline-block;margin-top:1.4rem;background:#fff;color:#4c1d95;font-weight:700;padding:.7rem 1.3rem;border-radius:999px;text-decoration:none;box-shadow:0 10px 30px rgba(46,16,101,.35)}
+  main{max-width:64rem;margin:-2.4rem auto 3rem;padding:0 1.25rem;position:relative;z-index:2}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:1rem;margin-bottom:1.5rem}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1rem 1.1rem;box-shadow:0 12px 32px rgba(76,29,149,.10)}
+  .stat b{display:block;font-size:1.9rem;line-height:1.1;background:linear-gradient(90deg,var(--violet),var(--fuchsia));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat span{color:var(--muted);font-size:.88rem}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.4rem;box-shadow:0 12px 32px rgba(76,29,149,.08);margin-bottom:1.5rem}
+  .panel h2{margin:.1rem 0 .4rem;font-size:1.35rem}
+  .panel .sub{color:var(--muted);margin:0 0 1rem}
+  .controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1.1rem}
+  .controls label{font-weight:600;font-size:.92rem}
+  .controls input[type="search"]{flex:1 1 12rem;padding:.6rem .9rem;border:1.5px solid var(--line);border-radius:999px;font:inherit}
+  .toggle{display:inline-flex;background:#efeafd;border-radius:999px;padding:.25rem}
+  .toggle button{border:0;background:transparent;font:inherit;font-weight:600;padding:.45rem 1rem;border-radius:999px;cursor:pointer;color:var(--muted)}
+  .toggle button[aria-pressed="true"]{background:linear-gradient(90deg,var(--violet),var(--fuchsia));color:#fff;box-shadow:0 4px 14px rgba(109,40,217,.35)}
+  .cluster{border:1.5px solid var(--line);border-radius:16px;padding:1.05rem 1.15rem;margin:.85rem 0;transition:transform .25s ease,box-shadow .25s ease}
+  .cluster:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(76,29,149,.12)}
+  .cluster-head{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:baseline;justify-content:space-between}
+  .cluster h3{margin:0;font-size:1.12rem}
+  .badge{font-size:.74rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:.18rem .6rem;border-radius:999px;background:#efeafd;color:#5b21b6}
+  .badge.planned{background:#e0e7ff;color:#3730a3}
+  .badge.shipped{background:#ccfbf1;color:#115e59}
+  .badge.declined{background:#ffe4e6;color:#9f1239}
+  .badge.open{background:#fef3c7;color:#92400e}
+  .meta{color:var(--muted);font-size:.9rem;margin:.35rem 0}
+  .bar{height:.55rem;background:#efeafd;border-radius:999px;overflow:hidden;margin:.55rem 0 .2rem}
+  .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--violet),var(--fuchsia),var(--amber));width:0;transition:width 1s ease}
+  .members{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+  .member{font-size:.82rem;background:#f6f4fc;border:1px solid var(--line);border-radius:999px;padding:.2rem .65rem}
+  .member.canonical{background:#2e1065;color:#fff;border-color:#2e1065;font-weight:600}
+  .conflict{color:#9a3412;font-weight:600;font-size:.92rem;margin:.4rem 0 0}
+  .terms{margin-top:.5rem}
+  .term{display:inline-block;font-size:.76rem;color:var(--muted);border:1px dashed #cfc4ee;border-radius:999px;padding:.08rem .55rem;margin:.12rem}
+  .raw-list{margin:0;padding:0;list-style:none}
+  .raw-list li{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .2rem;border-bottom:1px solid var(--line);font-size:.95rem}
+  .raw-list .votes{color:var(--muted);white-space:nowrap}
+  .oppose{border:1.5px solid #fecdd3;background:#fff5f6;border-radius:16px;padding:1rem 1.15rem}
+  .oppose h3{margin:0 0 .3rem;color:#9f1239}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem}
+  .step{background:#f6f4fc;border:1px solid var(--line);border-radius:16px;padding:1rem}
+  .step b{color:var(--violet)}
+  .step p{margin:.3rem 0 0;color:var(--muted);font-size:.93rem}
+  footer{max-width:64rem;margin:0 auto 2.5rem;padding:0 1.25rem;color:var(--muted);font-size:.92rem}
+  .hidden{display:none}
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Rust &middot; zero external crates</div>
+    <h1>requestmerge</h1>
+    <p>Feature boards fill up with the same ask written ten ways, and votes split across duplicates. requestmerge clusters near duplicates by TF-IDF cosine similarity and folds each cluster into one canonical request with votes, accounts, and revenue rolled up.</p>
+    <a class="cta" href="#merge-view">See the merge</a>
+  </div>
+</header>
+
+<main>
+  <section class="stats" aria-label="Sample results">
+    <div class="stat"><b>18</b><span>requests in the export</span></div>
+    <div class="stat"><b>8</b><span>canonical requests after merging</span></div>
+    <div class="stat"><b>10</b><span>duplicates folded</span></div>
+    <div class="stat"><b>505</b><span>votes, conserved through the merge</span></div>
+  </section>
+
+  <section class="panel" id="merge-view">
+    <h2>Merge view</h2>
+    <p class="sub">The planted sample export, merged. Flip between the raw board and the canonical list, or filter by term.</p>
+    <div class="controls">
+      <div class="toggle" role="group" aria-label="View">
+        <button type="button" id="btn-merged" aria-pressed="true">Merged</button>
+        <button type="button" id="btn-raw" aria-pressed="false">Raw board</button>
+      </div>
+      <label for="filter">Filter</label>
+      <input type="search" id="filter" placeholder="Try dark, csv, sso, slack">
+    </div>
+    <p class="sub" id="result-count" aria-live="polite"></p>
+    <div id="clusters"></div>
+    <ul class="raw-list hidden" id="raw"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Opposing requests stay apart</h2>
+    <div class="oppose">
+      <h3>Remove dark mode (R16) vs the dark mode cluster</h3>
+      <p class="meta">Similarity reaches 0.52, well above the 0.32 merge threshold, but the direction is opposite. Merging it would inflate the feature it opposes, so it stays separate and is reported as an opposing pair for the product review.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>1. Validate and redact</b><p>Every problem in the file is listed and the export is refused, never silently trimmed. Emails, cards, and secret shaped tokens are removed at ingest.</p></div>
+      <div class="step"><b>2. Normalize</b><p>Stopwords out, light stemming, and synonyms mapped: SAML to SSO, download to export, night to dark. Title terms weigh three times body terms.</p></div>
+      <div class="step"><b>3. Cluster</b><p>TF-IDF cosine for every pair, union-find over pairs above threshold, direction checked separately so opposing asks never merge.</p></div>
+      <div class="step"><b>4. Roll up</b><p>Votes add, accounts deduplicate, revenue counts once per account, status conflicts are flagged, and priority blends demand with money on log scales.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built in Rust with the standard library only. Source and evaluation gates: <a href="https://github.com/mekala27-45/requestmerge">github.com/mekala27-45/requestmerge</a></p>
+</footer>
+
+<script>
+"use strict";
+var CLUSTERS = [
+  {title:"SSO with SAML", status:"planned", votes:123, accounts:3, revenue:"$12,900", priority:93.1,
+   members:["R08","R09","R10"], canonical:"R08", terms:["sso","enterprise","policy","security","enforce"],
+   summary:"Enterprise security requires SSO through SAML before renewal. Add SAML single sign on so IT can enforce login policy."},
+  {title:"Night mode please", status:"planned", votes:104, accounts:3, revenue:"$5,340", priority:90.3,
+   members:["R01","R02","R03","R04"], canonical:"R03", terms:["dark","dashboard","mode","night","toggle"],
+   summary:"The dashboard is blinding at night. Please add dark mode with a toggle. Working late is painful with the bright dashboard."},
+  {title:"Download data as spreadsheet", status:"shipped", votes:90, accounts:3, revenue:"$8,400", priority:88.7,
+   members:["R05","R06","R07"], canonical:"R06", terms:["csv","export","report","data","audit"],
+   summary:"Let us download report data as a CSV spreadsheet instead of copying tables by hand. Finance needs to export report data to CSV for month end close.",
+   conflict:"Status conflict: shipped alongside still open duplicates; close or link them."},
+  {title:"Mobile app offline sync", status:"planned", votes:91, accounts:3, revenue:"$2,640", priority:85.4,
+   members:["R11","R12","R13"], canonical:"R12", terms:["offline","mobile","sync","notes","signal"],
+   summary:"Offline access on mobile with automatic sync of notes and photos. Field reps lose signal on site."},
+  {title:"Slack alerts for failures", status:"open", votes:52, accounts:2, revenue:"$2,600", priority:74.3,
+   members:["R14","R15"], canonical:"R14", terms:["slack","alert","fail","digest","job"],
+   summary:"Send Slack notifications when a sync fails so on call sees it fast. Slack alerts for failed jobs and weekly digest notifications."},
+  {title:"Audit log for admin actions", status:"declined", votes:25, accounts:1, revenue:"$5,600", priority:64.0,
+   members:["R18"], canonical:"R18", terms:["audit","admin","compliance","export"],
+   summary:"An audit log of admin actions with export for compliance reviews."},
+  {title:"Higher API rate limits", status:"open", votes:14, accounts:1, revenue:"$3,100", priority:56.7,
+   members:["R17"], canonical:"R17", terms:["api","rate","limit","bulk","import"],
+   summary:"Raise API rate limits for bulk imports during migration weekends."},
+  {title:"Remove dark mode", status:"open", votes:6, accounts:1, revenue:"$5,600", priority:50.9,
+   members:["R16"], canonical:"R16", terms:["dark","mode","readability","remove"],
+   summary:"Dark mode hurts readability for our team. Remove the dark theme option entirely."}
+];
+var RAW = [
+  ["R01","Dark mode for the dashboard",42],["R02","Add a dark theme",35],
+  ["R03","Night mode please",18],["R04","Dark mode toggle in settings",9],
+  ["R05","Export reports to CSV",51],["R06","Download data as spreadsheet",27],
+  ["R07","CSV export for audit",12],["R08","SSO with SAML",64],
+  ["R09","Single sign on for enterprise",38],["R10","Login through our identity provider",21],
+  ["R11","Offline mode for mobile app",47],["R12","Mobile app offline sync",29],
+  ["R13","Work offline on phone",15],["R14","Slack alerts for failures",33],
+  ["R15","Notifications in Slack",19],["R16","Remove dark mode",6],
+  ["R17","Higher API rate limits",14],["R18","Audit log for admin actions",25]
+];
+var clustersEl = document.getElementById("clusters");
+var rawEl = document.getElementById("raw");
+var countEl = document.getElementById("result-count");
+var filterEl = document.getElementById("filter");
+var maxPriority = 93.1;
+
+function renderClusters(query) {
+  clustersEl.innerHTML = "";
+  var shown = 0;
+  CLUSTERS.forEach(function (c) {
+    var hay = (c.title + " " + c.summary + " " + c.terms.join(" ")).toLowerCase();
+    if (query && hay.indexOf(query) === -1) { return; }
+    shown += 1;
+    var card = document.createElement("article");
+    card.className = "cluster";
+    var members = c.members.map(function (id) {
+      var cls = id === c.canonical ? "member canonical" : "member";
+      var label = id === c.canonical ? id + " canonical" : id;
+      return '<span class="' + cls + '">' + label + "</span>";
+    }).join("");
+    var terms = c.terms.map(function (t) {
+      return '<span class="term">' + t + "</span>";
+    }).join("");
+    card.innerHTML =
+      '<div class="cluster-head"><h3>' + c.title + '</h3>' +
+      '<span class="badge ' + c.status + '">' + c.status + "</span></div>" +
+      '<p class="meta">' + c.votes + " votes &middot; " + c.accounts + " accounts &middot; " +
+      c.revenue + " monthly revenue &middot; priority " + c.priority.toFixed(1) + "</p>" +
+      '<div class="bar" role="img" aria-label="Priority ' + c.priority.toFixed(1) + ' of ' + maxPriority + '"><i></i></div>' +
+      "<p>" + c.summary + "</p>" +
+      (c.conflict ? '<p class="conflict">' + c.conflict + "</p>" : "") +
+      '<div class="members">' + members + "</div>" +
+      '<div class="terms">' + terms + "</div>";
+    clustersEl.appendChild(card);
+    var bar = card.querySelector(".bar i");
+    requestAnimationFrame(function () {
+      bar.style.width = Math.round((c.priority / maxPriority) * 100) + "%";
+    });
+  });
+  countEl.textContent = shown + " of " + CLUSTERS.length + " canonical requests shown.";
+}
+
+function renderRaw(query) {
+  rawEl.innerHTML = "";
+  var shown = 0;
+  RAW.forEach(function (row) {
+    if (query && row[1].toLowerCase().indexOf(query) === -1) { return; }
+    shown += 1;
+    var li = document.createElement("li");
+    li.innerHTML = "<span><strong>" + row[0] + "</strong> " + row[1] + '</span><span class="votes">' + row[2] + " votes</span>";
+    rawEl.appendChild(li);
+  });
+  countEl.textContent = shown + " of " + RAW.length + " raw requests shown. Votes split across duplicates hide the real demand.";
+}
+
+var view = "merged";
+function render() {
+  var query = filterEl.value.trim().toLowerCase();
+  if (view === "merged") { renderClusters(query); } else { renderRaw(query); }
+}
+var btnMerged = document.getElementById("btn-merged");
+var btnRaw = document.getElementById("btn-raw");
+function setView(next) {
+  view = next;
+  btnMerged.setAttribute("aria-pressed", next === "merged" ? "true" : "false");
+  btnRaw.setAttribute("aria-pressed", next === "raw" ? "true" : "false");
+  clustersEl.classList.toggle("hidden", next !== "merged");
+  rawEl.classList.toggle("hidden", next !== "raw");
+  render();
+}
+btnMerged.addEventListener("click", function () { setView("merged"); });
+btnRaw.addEventListener("click", function () { setView("raw"); });
+filterEl.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
