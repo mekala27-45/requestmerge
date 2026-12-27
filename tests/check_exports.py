@@ -21,6 +21,23 @@ def run(*args):
     ).stdout
 
 
+def check_demo(rows, merged):
+    """Verify both views against the actual fixture and release output."""
+    html = Path("docs/index.html").read_text(encoding="utf-8")
+    marker = '<script type="application/json" id="sample-data">'
+    sample = json.loads(html.split(marker, 1)[1].split("</script>", 1)[0])
+    assert sample["raw"] == [[r["id"], r["title"], int(r["votes"])] for r in rows]
+    assert len(sample["clusters"]) == len(merged)
+    by_id = {m["canonical_id"]: m for m in merged}
+    assert set(by_id) == {card["canonical"] for card in sample["clusters"]}
+    for card in sample["clusters"]:
+        actual = by_id[card["canonical"]]
+        assert sorted(card["members"]) == sorted(actual["member_ids"]), card["canonical"]
+        assert card["votes"] == actual["votes"], card["canonical"]
+        assert card["accounts"] == len(actual["accounts"]), card["canonical"]
+        assert card["revenue"] == "${:,.0f}".format(actual["monthly_revenue"]), card["canonical"]
+
+
 for path in (Path("examples/requests.csv"), Path("examples/requests.json")):
     rows = read_requests(path)
     ids = Counter(row["id"] for row in rows)
@@ -38,4 +55,6 @@ for path in (Path("examples/requests.csv"), Path("examples/requests.json")):
         assert report["duplicates_folded"] == len(rows) - len(merged)
         assert report["total_votes"] == votes == sum(m["votes"] for m in merged)
         assert Counter(i for m in merged for i in m["member_ids"]) == ids
+        if path.suffix == ".csv":
+            check_demo(rows, merged)
         print(f"{path.name} reconciled {len(rows)} requests and {votes} votes.")
