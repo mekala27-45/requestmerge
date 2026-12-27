@@ -1,0 +1,14 @@
+[package]
+name = "requestmerge"
+version = "0.1.0"
+edition = "2021"
+description = "Feature request deduplication in Rust with TF-IDF clustering, duplicate merging, vote and revenue rollup, and status conflict flags."
+license = "MIT"
+readme = "README.md"
+
+# No external crates on purpose: the JSON and CSV parsers, TF-IDF
+# vectors, and clustering are built on the standard library so builds
+# stay reproducible offline.
+
+[profile.release]
+opt-level = 3

@@ -1,0 +1,7 @@
+{
+  "requests": [
+    {"id": "J01", "title": "Dark mode", "body": "Dark theme for the dashboard at night", "votes": 10, "account": "Acme", "segment": "enterprise", "revenue": 1000, "status": "open", "created": "2026-10-01"},
+    {"id": "J02", "title": "Night theme", "body": "Dashboard dark mode toggle", "votes": 5, "account": "Beta", "segment": "smb", "revenue": 200, "status": "open", "created": "2026-10-03"},
+    {"id": "J03", "title": "CSV export", "body": "Export reports to CSV", "votes": 8, "account": "Acme", "segment": "enterprise", "revenue": 1000, "status": "planned", "created": "2026-10-05"}
+  ]
+}
